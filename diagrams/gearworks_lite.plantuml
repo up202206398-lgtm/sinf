@@ -1,0 +1,143 @@
+@startuml
+hide circle
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam shadowing false
+
+' =========================
+' Facility & Machinery
+' =========================
+class production_line {
+  +line_id : int <<PK>>
+  site_name : text
+  line_name : text
+  description : text
+}
+
+class machine {
+  +machine_id : int <<PK>>
+  line_id : int <<FK>>
+  asset_tag : text
+  machine_type : text
+  commissioning_date : date
+  active : boolean
+}
+
+' =========================
+' People
+' =========================
+class operator {
+  +operator_id : int <<PK>>
+  badge_id : text
+  first_name : text
+  last_name : text
+  team_name : text
+  role : text
+}
+
+' =========================
+' Products & Orders
+' =========================
+class product {
+  +product_id : int <<PK>>
+  product_code : text
+  version_code : text
+  gear_family : text
+  module_mm : numeric
+  pressure_angle_deg : numeric
+  ideal_cycle_time_s : numeric
+}
+
+class work_order {
+  +work_order_id : int <<PK>>
+  product_id : int <<FK>>
+  planned_qty : int
+  start_ts : timestamptz
+  due_ts : timestamptz
+  status : text
+}
+
+class production_run {
+  +run_id : int <<PK>>
+  work_order_id : int <<FK>>
+  machine_id : int <<FK>>
+  operator_id : int <<FK>>
+  shift_code : text
+  shift_start_ts : timestamptz
+  shift_end_ts : timestamptz
+  start_ts : timestamptz
+  end_ts : timestamptz
+  produced_qty : int
+  scrap_qty : int
+}
+
+' =========================
+' Machine Time Series
+' =========================
+class machine_state_log {
+  +machine_id : int <<PK,FK>>
+  +ts : timestamptz <<PK>>
+  state_code : text
+  reason : text
+}
+
+class machine_telemetry {
+  +machine_id : int <<PK,FK>>
+  +ts : timestamptz <<PK>>
+  +sensor_code : text <<PK>>
+  value : numeric
+  unit : text
+}
+
+' =========================
+' Quality
+' =========================
+class inspection_event {
+  +inspection_id : int <<PK>>
+  run_id : int <<FK>>
+  inspected_ts : timestamptz
+  inspector_id : int <<FK>>
+  inspection_type : text
+  sample_size : int
+  result : text
+}
+
+class defect_type {
+  +defect_type_id : int <<PK>>
+  code : text
+  description : text
+  severity_level : int
+}
+
+class defect {
+  +defect_id : int <<PK>>
+  inspection_id : int <<FK>>
+  defect_type_id : int <<FK>>
+  quantity : int
+  notes : text
+}
+
+' =========================
+' Associations (FK-based)
+' =========================
+
+' Facility
+production_line "1" -- "0..*" machine : contains
+
+' Orders & execution
+product "1" -- "0..*" work_order : ordered
+work_order "1" -- "0..*" production_run : executed_as
+machine "1" -- "0..*" production_run : runs_on
+operator "1" -- "0..*" production_run : performed_by
+
+' Machine time series
+machine "1" -- "0..*" machine_state_log : state_events
+machine "1" -- "0..*" machine_telemetry : telemetry
+
+' Quality
+production_run "1" -- "0..*" inspection_event : inspected
+operator "1" -- "0..*" inspection_event : inspected_by
+inspection_event "1" -- "0..*" defect : finds
+defect_type "1" -- "0..*" defect : classifies
+
+@enduml
